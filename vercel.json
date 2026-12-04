@@ -1,6 +1,21 @@
 {
-  "buildCommand": "echo 'No build step'",
-  "outputDirectory": ".",
-  "framework": null,
-  "ignoreCommand": "exit 1"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{database/**,node_modules/@electric-sql/pglite/dist/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
 }
