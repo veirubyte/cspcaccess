@@ -83,7 +83,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="stat-grid">
+        <div className="stat-grid stat-grid-3">
           <div className="stat-card">
             <div className="stat-top">
               <div className="stat-icon gray">
@@ -126,12 +126,22 @@ export default function DashboardPage() {
 
           <div className="stat-card">
             <div className="stat-top">
-              <div className="stat-icon red">
+              <div className="stat-icon orange">
                 <IconWrench />
               </div>
             </div>
             <div className="stat-value">{kpiCounts.maintenance}</div>
             <div className="stat-label">Under Maintenance</div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-top">
+              <div className="stat-icon red">
+                <IconAlert />
+              </div>
+            </div>
+            <div className="stat-value">{kpiCounts.out_of_order || 0}</div>
+            <div className="stat-label">Out of Order PCs</div>
           </div>
 
           <div className="stat-card">

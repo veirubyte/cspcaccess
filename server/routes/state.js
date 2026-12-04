@@ -35,6 +35,7 @@ router.get('/state', requireAuth, async (req, res) => {
         w.ram,
         w.os,
         w.manual_unavailable,
+        w.manual_out_of_order,
         w.derived_status,
         us.id AS session_id,
         us.user_id AS session_user_id,
@@ -61,7 +62,7 @@ router.get('/state', requireAuth, async (req, res) => {
         ON tu.id = cs.teacher_id
       LEFT JOIN incident_tickets ot
         ON ot.workstation_id = w.id
-       AND ot.status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE')
+       AND ot.status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE', 'OUT_OF_ORDER')
       ORDER BY w.id ASC
       `
     ),
@@ -69,7 +70,7 @@ router.get('/state', requireAuth, async (req, res) => {
       `
       SELECT COUNT(*)::int AS cnt
       FROM incident_tickets
-      WHERE status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE')
+      WHERE status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE', 'OUT_OF_ORDER')
       `
     ),
     query(
@@ -108,6 +109,7 @@ router.get('/state', requireAuth, async (req, res) => {
         occupied: 0,
         pending: 0,
         maintenance: 0,
+        out_of_order: 0,
         unavailable: 0,
       },
     });
@@ -119,6 +121,7 @@ router.get('/state', requireAuth, async (req, res) => {
     occupied: 0,
     pending: 0,
     maintenance: 0,
+    out_of_order: 0,
     unavailable: 0,
     activeStudents: 0,
     openIncidents: openTicketsCountRes.rows[0]?.cnt || 0,
@@ -215,6 +218,7 @@ router.get('/state', requireAuth, async (req, res) => {
       ram: w.ram,
       os: w.os,
       manualUnavailable: w.manual_unavailable,
+      manualOutOfOrder: w.manual_out_of_order,
       derivedStatus: status,
       session: sessionPayload,
       activeTicketId: w.open_ticket_id || null,
@@ -389,6 +393,7 @@ router.get('/workstations/:id/detail', requireAuth, async (req, res) => {
       ram: ws.ram,
       os: ws.os,
       manualUnavailable: ws.manual_unavailable,
+      manualOutOfOrder: ws.manual_out_of_order,
       derivedStatus: ws.derived_status,
     },
     incidents: incidentsRes.rows.map((i) => ({

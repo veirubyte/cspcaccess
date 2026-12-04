@@ -15,18 +15,36 @@ const VALID_PROGRAMS = ['BSIT', 'BSIS', 'BLIS', 'BSCS'];
 
 router.use(requireAuth, requireRoles('admin'));
 
-// PATCH /api/admin/workstations/:id/availability — Disable / Enable Workstation (TC-16, FDD 1.2)
+// PATCH /api/admin/workstations/:id/availability — Set Available / Out of Order / Unavailable (TC-16, FDD 1.2)
 router.patch('/workstations/:id/availability', async (req, res) => {
   const targetKey = String(req.params.id || '').trim();
+  const statusOverride =
+    typeof req.body?.statusOverride === 'string'
+      ? req.body.statusOverride.trim().toLowerCase()
+      : null;
   const explicitUnavailable =
     typeof req.body?.manualUnavailable === 'boolean'
       ? req.body.manualUnavailable
       : null;
+  const explicitOutOfOrder =
+    typeof req.body?.manualOutOfOrder === 'boolean'
+      ? req.body.manualOutOfOrder
+      : null;
+
+  if (
+    statusOverride !== null &&
+    !['available', 'unavailable', 'out_of_order'].includes(statusOverride)
+  ) {
+    throw new ApiError(
+      400,
+      'Invalid statusOverride. Allowed values: available, out_of_order, unavailable.'
+    );
+  }
 
   const updated = await withTransaction(async (client) => {
     const wsRes = await client.query(
       `
-      SELECT id, pc_code, room_id, manual_unavailable
+      SELECT id, pc_code, room_id, manual_unavailable, manual_out_of_order
       FROM workstations
       WHERE id::text = $1 OR UPPER(pc_code) = UPPER($1)
       FOR UPDATE
@@ -42,19 +60,45 @@ router.patch('/workstations/:id/availability', async (req, res) => {
       `SELECT id FROM usage_sessions WHERE workstation_id = $1 AND status = 'IN_LAB' LIMIT 1`,
       [ws.id]
     );
-    const nextManualUnavailable =
-      explicitUnavailable !== null ? explicitUnavailable : !ws.manual_unavailable;
 
-    if (nextManualUnavailable && activeSessRes.rows[0]) {
+    let nextManualUnavailable = ws.manual_unavailable;
+    let nextManualOutOfOrder = ws.manual_out_of_order;
+
+    if (statusOverride !== null) {
+      nextManualUnavailable = statusOverride === 'unavailable';
+      nextManualOutOfOrder = statusOverride === 'out_of_order';
+    } else if (explicitOutOfOrder !== null || explicitUnavailable !== null) {
+      if (explicitOutOfOrder !== null) {
+        nextManualOutOfOrder = explicitOutOfOrder;
+        if (explicitOutOfOrder) nextManualUnavailable = false;
+      }
+      if (explicitUnavailable !== null) {
+        nextManualUnavailable = explicitUnavailable;
+        if (explicitUnavailable) nextManualOutOfOrder = false;
+      }
+    } else {
+      nextManualUnavailable = !ws.manual_unavailable;
+      if (nextManualUnavailable) nextManualOutOfOrder = false;
+    }
+
+    if ((nextManualUnavailable || nextManualOutOfOrder) && activeSessRes.rows[0]) {
       throw new ApiError(
         409,
-        `Cannot mark ${ws.pc_code} unavailable while a student is checked in. Force check-out the student first.`
+        `Cannot mark ${ws.pc_code} ${
+          nextManualOutOfOrder ? 'out of order' : 'unavailable'
+        } while a student is checked in. Force check-out the student first.`
       );
     }
 
     await client.query(
-      `UPDATE workstations SET manual_unavailable = $1, updated_at = NOW() WHERE id = $2`,
-      [nextManualUnavailable, ws.id]
+      `
+      UPDATE workstations
+      SET manual_unavailable = $1,
+          manual_out_of_order = $2,
+          updated_at = NOW()
+      WHERE id = $3
+      `,
+      [nextManualUnavailable, nextManualOutOfOrder, ws.id]
     );
 
     return recomputeWorkstationStatus(client, ws.id);

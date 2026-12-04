@@ -49,8 +49,9 @@ CREATE TABLE IF NOT EXISTS workstations (
   ram VARCHAR(32) NOT NULL DEFAULT '16GB RAM',
   os VARCHAR(64) NOT NULL DEFAULT 'Windows 11 Pro',
   manual_unavailable BOOLEAN NOT NULL DEFAULT FALSE,
+  manual_out_of_order BOOLEAN NOT NULL DEFAULT FALSE,
   derived_status VARCHAR(20) NOT NULL DEFAULT 'available'
-    CHECK (derived_status IN ('available', 'occupied', 'pending', 'maintenance', 'unavailable')),
+    CHECK (derived_status IN ('available', 'occupied', 'pending', 'maintenance', 'out_of_order', 'unavailable')),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -129,7 +130,7 @@ CREATE TABLE IF NOT EXISTS incident_tickets (
   session_id INTEGER REFERENCES usage_sessions(id) ON DELETE SET NULL,
   remark TEXT NOT NULL,
   status VARCHAR(24) NOT NULL DEFAULT 'PENDING'
-    CHECK (status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE', 'RESOLVED', 'DISMISSED')),
+    CHECK (status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE', 'OUT_OF_ORDER', 'RESOLVED', 'DISMISSED')),
   admin_note TEXT NOT NULL DEFAULT '',
   resolution_note TEXT NOT NULL DEFAULT '',
   resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -140,7 +141,7 @@ CREATE TABLE IF NOT EXISTS incident_tickets (
 -- Prevent duplicate open tickets on the same workstation (TC-18)
 CREATE UNIQUE INDEX IF NOT EXISTS idx_incident_one_open_per_pc
   ON incident_tickets(workstation_id)
-  WHERE status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE');
+  WHERE status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE', 'OUT_OF_ORDER');
 CREATE INDEX IF NOT EXISTS idx_incidents_status_created
   ON incident_tickets(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_incidents_reporter

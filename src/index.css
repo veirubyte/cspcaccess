@@ -26,6 +26,8 @@
   --success-bg: #e3f7ec;
   --warning: #b4720a;
   --warning-bg: #fdf1dc;
+  --orange: #d95c0b;
+  --orange-bg: #ffefe2;
   --danger: #c62a3f;
   --danger-bg: #fce8ea;
   --info: #1c7fb8;
@@ -69,6 +71,8 @@
     --success-bg: #0f2a20;
     --warning: #eab04a;
     --warning-bg: #332510;
+    --orange: #fb923c;
+    --orange-bg: #361e0c;
     --danger: #f0687c;
     --danger-bg: #3a1620;
     --info: #5cb6e8;
@@ -104,6 +108,8 @@
   --success-bg: #0f2a20;
   --warning: #eab04a;
   --warning-bg: #332510;
+  --orange: #fb923c;
+  --orange-bg: #361e0c;
   --danger: #f0687c;
   --danger-bg: #3a1620;
   --info: #5cb6e8;
@@ -869,6 +875,10 @@ button {
   background: var(--info-bg);
   color: var(--info);
 }
+.stat-icon.orange {
+  background: var(--orange-bg);
+  color: var(--orange);
+}
 .stat-icon.red {
   background: var(--danger-bg);
   color: var(--danger);
@@ -1039,8 +1049,13 @@ tbody tr:hover {
 }
 .chip.maintenance,
 .chip.under_maintenance {
+  background: var(--orange-bg);
+  color: var(--orange);
+}
+.chip.out_of_order {
   background: var(--danger-bg);
   color: var(--danger);
+  border: 1px solid var(--danger);
 }
 .chip.unavailable,
 .chip.dismissed {
@@ -1163,7 +1178,11 @@ tbody tr:hover {
   border-color: var(--warning);
 }
 .station-card.st-maintenance {
+  border-color: var(--orange);
+}
+.station-card.st-out_of_order {
   border-color: var(--danger);
+  background: linear-gradient(180deg, var(--danger-bg) 0%, var(--surface) 45%);
 }
 .station-card.st-unavailable {
   border-color: var(--border-strong);
@@ -1195,6 +1214,9 @@ tbody tr:hover {
   background: var(--warning);
 }
 .st-maintenance .station-dot {
+  background: var(--orange);
+}
+.st-out_of_order .station-dot {
   background: var(--danger);
 }
 .st-unavailable .station-dot {
@@ -1224,6 +1246,9 @@ tbody tr:hover {
   color: var(--warning);
 }
 .st-maintenance .station-status {
+  color: var(--orange);
+}
+.st-out_of_order .station-status {
   color: var(--danger);
 }
 .st-unavailable .station-status {

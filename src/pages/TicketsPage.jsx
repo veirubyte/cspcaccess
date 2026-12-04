@@ -128,6 +128,7 @@ export default function TicketsPage() {
             <option value="PENDING">Pending</option>
             <option value="VERIFIED">Verified</option>
             <option value="UNDER_MAINTENANCE">Under maintenance</option>
+            <option value="OUT_OF_ORDER">Out of order</option>
             <option value="RESOLVED">Resolved</option>
             <option value="DISMISSED">Dismissed</option>
           </select>

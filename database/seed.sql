@@ -293,10 +293,36 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
+-- INC-12: Confirmed Out-of-Order workstation on PC-08 (itlab1)
+INSERT INTO incident_tickets (
+  id, workstation_id, room_id, reported_by_user_id, schedule_id, session_id,
+  remark, status, admin_note, resolution_note, created_at, updated_at
+)
+VALUES (
+  'INC-12',
+  (SELECT id FROM workstations WHERE pc_code = 'PC-08'),
+  'itlab1',
+  (SELECT id FROM users WHERE email = 'delacruz@my.cspc.edu.ph'),
+  'SCH-003',
+  NULL,
+  'Power supply unit failed; workstation does not power on.',
+  'OUT_OF_ORDER',
+  'Confirmed dead PSU; marked Out of Order pending hardware replacement.',
+  '',
+  TIMESTAMPTZ '2026-10-12 09:15:00+08',
+  TIMESTAMPTZ '2026-10-12 10:00:00+08'
+)
+ON CONFLICT (id) DO NOTHING;
+
 -- 7. Synchronize `workstations.derived_status` across all 72 PCs
 UPDATE workstations w
 SET derived_status = CASE
+  WHEN w.manual_out_of_order THEN 'out_of_order'
   WHEN w.manual_unavailable THEN 'unavailable'
+  WHEN EXISTS (
+    SELECT 1 FROM incident_tickets it
+    WHERE it.workstation_id = w.id AND it.status = 'OUT_OF_ORDER'
+  ) THEN 'out_of_order'
   WHEN EXISTS (
     SELECT 1 FROM incident_tickets it
     WHERE it.workstation_id = w.id AND it.status = 'UNDER_MAINTENANCE'

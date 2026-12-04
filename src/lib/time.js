@@ -79,6 +79,9 @@ export function statusDisplayLabel(status) {
     case 'maintenance':
     case 'UNDER_MAINTENANCE':
       return 'Under Maintenance';
+    case 'out_of_order':
+    case 'OUT_OF_ORDER':
+      return 'Out of Order';
     case 'unavailable':
       return 'Unavailable';
     default:
@@ -94,6 +97,8 @@ export function incidentChipClass(status) {
       return 'verified';
     case 'UNDER_MAINTENANCE':
       return 'maintenance';
+    case 'OUT_OF_ORDER':
+      return 'out_of_order';
     case 'RESOLVED':
       return 'resolved';
     case 'DISMISSED':

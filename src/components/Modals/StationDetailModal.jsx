@@ -18,7 +18,7 @@ export default function StationDetailModal() {
     setStationDetailTarget,
     workstations,
     forceCheckout,
-    toggleWorkstationAvailability,
+    setWorkstationStatusOverride,
     setReportTarget,
     setIncidentModalTarget,
     incidents,
@@ -71,18 +71,29 @@ export default function StationDetailModal() {
     }
   };
 
-  const handleToggleUnavailable = async () => {
+  const handleSetOverride = async (statusOverride) => {
     try {
-      const nextUnavailable = !liveStation.manualUnavailable;
-      await toggleWorkstationAvailability(liveStation.pcCode, nextUnavailable);
+      await setWorkstationStatusOverride(liveStation.pcCode, statusOverride);
       setStationDetailTarget(null);
-      toast(
-        nextUnavailable ? 'warning' : 'success',
-        nextUnavailable ? 'Workstation disabled' : 'Workstation restored',
-        nextUnavailable
-          ? `${liveStation.pcCode} marked UNAVAILABLE and locked from student selection.`
-          : `${liveStation.pcCode} restored to service.`
-      );
+      if (statusOverride === 'out_of_order') {
+        toast(
+          'danger',
+          'Marked Out of Order',
+          `${liveStation.pcCode} marked OUT OF ORDER and locked from student selection.`
+        );
+      } else if (statusOverride === 'unavailable') {
+        toast(
+          'warning',
+          'Workstation disabled',
+          `${liveStation.pcCode} marked UNAVAILABLE and locked from student selection.`
+        );
+      } else {
+        toast(
+          'success',
+          'Workstation restored',
+          `${liveStation.pcCode} restored to service.`
+        );
+      }
     } catch (err) {
       toast('danger', 'Status change blocked', err.message);
     }
@@ -260,7 +271,9 @@ export default function StationDetailModal() {
           </button>
 
           {/* Teacher / Program Head / Admin can report issue directly from station detail (TC-17, TC-18) */}
-          {(isTeacherLike || user?.role === 'admin') && !liveStation.activeTicketId ? (
+          {(isTeacherLike || user?.role === 'admin') &&
+          !liveStation.activeTicketId &&
+          !liveStation.manualOutOfOrder ? (
             <button
               type="button"
               className="btn btn-danger"
@@ -281,17 +294,35 @@ export default function StationDetailModal() {
                 Force Check-Out
               </button>
             ) : (
-              <button
-                type="button"
-                className={
-                  liveStation.manualUnavailable ? 'btn btn-primary' : 'btn btn-outline'
-                }
-                onClick={handleToggleUnavailable}
-              >
-                {liveStation.manualUnavailable
-                  ? 'Restore to Available'
-                  : 'Mark Unavailable'}
-              </button>
+              <>
+                {liveStation.manualOutOfOrder || liveStation.manualUnavailable ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => handleSetOverride('available')}
+                  >
+                    Restore to Available
+                  </button>
+                ) : null}
+                {!liveStation.manualOutOfOrder ? (
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => handleSetOverride('out_of_order')}
+                  >
+                    Mark Out of Order
+                  </button>
+                ) : null}
+                {!liveStation.manualUnavailable ? (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => handleSetOverride('unavailable')}
+                  >
+                    Mark Unavailable
+                  </button>
+                ) : null}
+              </>
             )
           ) : null}
         </div>

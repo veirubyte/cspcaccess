@@ -8,7 +8,8 @@ const STATUS_META = [
   { key: 'available', label: 'Available', color: '#0f8a4b' },
   { key: 'occupied', label: 'Occupied', color: '#2f6fed' },
   { key: 'pending', label: 'Pending / Reported', color: '#b4720a' },
-  { key: 'maintenance', label: 'Under maintenance', color: '#c62a3f' },
+  { key: 'maintenance', label: 'Under maintenance', color: '#d95c0b' },
+  { key: 'out_of_order', label: 'Out of Order', color: '#c62a3f' },
   { key: 'unavailable', label: 'Unavailable', color: '#8b97ab' },
 ];
 
@@ -18,6 +19,7 @@ export default function StatusDonut({ counts }) {
     occupied: 0,
     pending: 0,
     maintenance: 0,
+    out_of_order: 0,
     unavailable: 0,
   };
 
@@ -38,6 +40,7 @@ export default function StatusDonut({ counts }) {
       safeCounts.occupied,
       safeCounts.pending,
       safeCounts.maintenance,
+      safeCounts.out_of_order,
       safeCounts.unavailable,
     ]
   );

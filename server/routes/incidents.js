@@ -14,6 +14,7 @@ const VALID_STATUSES = [
   'PENDING',
   'VERIFIED',
   'UNDER_MAINTENANCE',
+  'OUT_OF_ORDER',
   'RESOLVED',
   'DISMISSED',
 ];
@@ -195,7 +196,7 @@ router.post(
         SELECT id, status, remark
         FROM incident_tickets
         WHERE workstation_id = $1
-          AND status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE')
+          AND status IN ('PENDING', 'VERIFIED', 'UNDER_MAINTENANCE', 'OUT_OF_ORDER')
         LIMIT 1
         `,
         [ws.id]
@@ -209,6 +210,16 @@ router.post(
             code: 'DUPLICATE_OPEN_TICKET',
             activeTicketId: existingOpen.id,
             activeStatus: existingOpen.status,
+          }
+        );
+      }
+
+      if (ws.manual_out_of_order) {
+        throw new ApiError(
+          409,
+          `${ws.pc_code} is already marked Out of Order by IT Administration and locked pending hardware repair.`,
+          {
+            code: 'ALREADY_OUT_OF_ORDER',
           }
         );
       }
@@ -365,7 +376,7 @@ router.patch(
         [nextStatus, finalAdminNote, finalResolution, resolvedBy, existing.id]
       );
 
-      // TC-19: Recomputes station status (UNDER_MAINTENANCE -> maintenance, RESOLVED/DISMISSED -> available)
+      // TC-19: Recomputes station status (UNDER_MAINTENANCE -> maintenance, OUT_OF_ORDER -> out_of_order, RESOLVED/DISMISSED -> available)
       const updatedWs = await recomputeWorkstationStatus(client, existing.workstation_id);
       const hydrated = await client.query(`${INCIDENT_SELECT_SQL} WHERE it.id = $1`, [existing.id]);
 

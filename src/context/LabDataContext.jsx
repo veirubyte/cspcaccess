@@ -24,6 +24,7 @@ export function LabDataProvider({ children }) {
       occupied: 0,
       pending: 0,
       maintenance: 0,
+      out_of_order: 0,
       unavailable: 0,
       activeStudents: 0,
       openIncidents: 0,
@@ -153,6 +154,7 @@ export function LabDataProvider({ children }) {
         occupied: 0,
         pending: 0,
         maintenance: 0,
+        out_of_order: 0,
         unavailable: 0,
         activeStudents: 0,
       };
@@ -167,6 +169,7 @@ export function LabDataProvider({ children }) {
             occupied: 0,
             pending: 0,
             maintenance: 0,
+            out_of_order: 0,
             unavailable: 0,
           });
         }
@@ -223,7 +226,17 @@ export function LabDataProvider({ children }) {
     if (activePc) {
       applyOptimisticWorkstationPatch(activePc, (w) => ({
         ...w,
-        derivedStatus: w.activeTicketId ? 'pending' : 'available',
+        derivedStatus: w.manualOutOfOrder
+          ? 'out_of_order'
+          : w.manualUnavailable
+          ? 'unavailable'
+          : w.activeTicketStatus === 'OUT_OF_ORDER'
+          ? 'out_of_order'
+          : w.activeTicketStatus === 'UNDER_MAINTENANCE'
+          ? 'maintenance'
+          : w.activeTicketId
+          ? 'pending'
+          : 'available',
         session: null,
       }));
     }
@@ -242,7 +255,17 @@ export function LabDataProvider({ children }) {
     async (targetIdOrCode) => {
       applyOptimisticWorkstationPatch(targetIdOrCode, (w) => ({
         ...w,
-        derivedStatus: w.activeTicketId ? 'pending' : 'available',
+        derivedStatus: w.manualOutOfOrder
+          ? 'out_of_order'
+          : w.manualUnavailable
+          ? 'unavailable'
+          : w.activeTicketStatus === 'OUT_OF_ORDER'
+          ? 'out_of_order'
+          : w.activeTicketStatus === 'UNDER_MAINTENANCE'
+          ? 'maintenance'
+          : w.activeTicketId
+          ? 'pending'
+          : 'available',
         session: null,
       }));
 
@@ -261,16 +284,21 @@ export function LabDataProvider({ children }) {
     [applyOptimisticWorkstationPatch, fetchLiveState, fetchUsage]
   );
 
-  const toggleWorkstationAvailability = useCallback(
-    async (workstationIdOrCode, manualUnavailable) => {
+  const setWorkstationStatusOverride = useCallback(
+    async (workstationIdOrCode, statusOverride) => {
       applyOptimisticWorkstationPatch(workstationIdOrCode, (w) => {
-        const nextManual =
-          typeof manualUnavailable === 'boolean' ? manualUnavailable : !w.manualUnavailable;
+        const nextUnavailable = statusOverride === 'unavailable';
+        const nextOutOfOrder = statusOverride === 'out_of_order';
         return {
           ...w,
-          manualUnavailable: nextManual,
-          derivedStatus: nextManual
+          manualUnavailable: nextUnavailable,
+          manualOutOfOrder: nextOutOfOrder,
+          derivedStatus: nextOutOfOrder
+            ? 'out_of_order'
+            : nextUnavailable
             ? 'unavailable'
+            : w.activeTicketStatus === 'OUT_OF_ORDER'
+            ? 'out_of_order'
             : w.activeTicketStatus === 'UNDER_MAINTENANCE'
             ? 'maintenance'
             : w.activeTicketId
@@ -284,8 +312,7 @@ export function LabDataProvider({ children }) {
           `/api/admin/workstations/${encodeURIComponent(workstationIdOrCode)}/availability`,
           {
             method: 'PATCH',
-            body:
-              typeof manualUnavailable === 'boolean' ? { manualUnavailable } : {},
+            body: { statusOverride },
           }
         );
         await fetchLiveState();
@@ -298,11 +325,32 @@ export function LabDataProvider({ children }) {
     [applyOptimisticWorkstationPatch, fetchLiveState]
   );
 
+  const toggleWorkstationAvailability = useCallback(
+    async (workstationIdOrCode, manualUnavailable) => {
+      const target = stateSnapshot.workstations.find(
+        (w) => w.id === workstationIdOrCode || w.pcCode === workstationIdOrCode
+      );
+      const nextUnavailable =
+        typeof manualUnavailable === 'boolean'
+          ? manualUnavailable
+          : !(target?.manualUnavailable ?? false);
+      return setWorkstationStatusOverride(
+        workstationIdOrCode,
+        nextUnavailable ? 'unavailable' : 'available'
+      );
+    },
+    [stateSnapshot.workstations, setWorkstationStatusOverride]
+  );
+
   const submitIncident = useCallback(
     async ({ workstationId, remark }) => {
       applyOptimisticWorkstationPatch(workstationId, (w) => ({
         ...w,
-        derivedStatus: w.manualUnavailable ? 'unavailable' : 'pending',
+        derivedStatus: w.manualOutOfOrder
+          ? 'out_of_order'
+          : w.manualUnavailable
+          ? 'unavailable'
+          : 'pending',
         activeTicketStatus: 'PENDING',
       }));
 
@@ -387,6 +435,7 @@ export function LabDataProvider({ children }) {
         checkIn,
         checkOut,
         forceCheckout,
+        setWorkstationStatusOverride,
         toggleWorkstationAvailability,
         submitIncident,
         updateIncidentStatus,

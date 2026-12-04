@@ -278,7 +278,10 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
           </div>
           <p className="capacity-note">
             {capSource.occupied} occupied • {capSource.available} available •{' '}
-            {capSource.pending + capSource.maintenance} need attention
+            {(capSource.pending || 0) +
+              (capSource.maintenance || 0) +
+              (capSource.out_of_order || 0)}{' '}
+            need attention
           </p>
         </div>
 

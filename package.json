@@ -15,7 +15,6 @@
     "test": "node --test tests/system.test.js"
   },
   "dependencies": {
-    "@electric-sql/pglite": "^0.2.17",
     "@react-oauth/google": "^0.12.2",
     "chart.js": "^4.4.9",
     "cookie-parser": "^1.4.7",
@@ -30,6 +29,7 @@
     "react-router-dom": "^6.30.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
     "@vitejs/plugin-react": "^4.5.2",
     "autoprefixer": "^10.4.21",
     "concurrently": "^9.1.2",

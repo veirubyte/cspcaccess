@@ -7,15 +7,10 @@ export const CSPC_EMAIL_DOMAIN = '@my.cspc.edu.ph';
 export const DOMAIN_DENIED_MESSAGE =
   'Access denied. Please use your @my.cspc.edu.ph institutional account.';
 
-let warnedMissingSecret = false;
-
 export function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
-  if (!secret && process.env.NODE_ENV === 'production' && !warnedMissingSecret) {
-    warnedMissingSecret = true;
-    console.warn(
-      '[CSPC A.C.C.E.S.S.] JWT_SECRET not set — using fallback session secret. Set JWT_SECRET in Vercel for persistent signed sessions.'
-    );
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new ApiError(500, 'Server JWT_SECRET is not configured.');
   }
   return secret || 'cspc-access-dev-jwt-secret-2026';
 }
@@ -28,15 +23,7 @@ export function isAllowedCspcEmail(email) {
   return normalized.slice(atIndex) === CSPC_EMAIL_DOMAIN;
 }
 
-function isSecureCookieRequest(req) {
-  if (process.env.VERCEL === '1') return true;
-  if (req?.secure) return true;
-  const proto = req?.headers?.['x-forwarded-proto'];
-  if (typeof proto === 'string' && proto.split(',')[0].trim() === 'https') return true;
-  return false;
-}
-
-export function signSessionCookie(res, user, req = null) {
+export function signSessionCookie(res, user) {
   const token = jwt.sign(
     {
       sub: user.id,
@@ -50,7 +37,7 @@ export function signSessionCookie(res, user, req = null) {
   res.cookie(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: isSecureCookieRequest(req),
+    secure: process.env.NODE_ENV === 'production',
     maxAge: 12 * 60 * 60 * 1000,
     path: '/',
   });
@@ -58,11 +45,11 @@ export function signSessionCookie(res, user, req = null) {
   return token;
 }
 
-export function clearSessionCookie(res, req = null) {
+export function clearSessionCookie(res) {
   res.clearCookie(AUTH_COOKIE_NAME, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: isSecureCookieRequest(req),
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
   });
 }

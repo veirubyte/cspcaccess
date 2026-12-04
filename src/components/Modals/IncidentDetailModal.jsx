@@ -59,6 +59,12 @@ export default function IncidentDetailModal() {
           'Placed under maintenance',
           `${inc.pcCode} transitioned to UNDER MAINTENANCE with technician notes.`
         );
+      } else if (nextStatus === 'OUT_OF_ORDER') {
+        toast(
+          'danger',
+          'Marked Out of Order',
+          `${inc.pcCode} flagged OUT OF ORDER and locked pending hardware replacement.`
+        );
       } else {
         toast('info', 'Ticket updated', `${inc.id} marked as ${nextStatus}.`);
       }
@@ -237,6 +243,17 @@ export default function IncidentDetailModal() {
                   Save Repair Note
                 </button>
               )}
+
+              {inc.status !== 'OUT_OF_ORDER' ? (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={submitting}
+                  onClick={() => runTransition('OUT_OF_ORDER')}
+                >
+                  Mark Out of Order
+                </button>
+              ) : null}
 
               <button
                 type="button"

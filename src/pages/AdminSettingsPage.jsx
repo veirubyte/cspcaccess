@@ -9,7 +9,7 @@ export default function AdminSettingsPage() {
   const {
     rooms,
     workstations,
-    toggleWorkstationAvailability,
+    setWorkstationStatusOverride,
     fetchLiveState,
   } = useLabData();
   const { toast } = useToast();
@@ -95,19 +95,30 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const handleToggleStation = async (st) => {
+  const handleStationOverride = async (st, statusOverride) => {
     try {
-      const nextUnavailable = !st.manualUnavailable;
-      await toggleWorkstationAvailability(st.pcCode, nextUnavailable);
-      toast(
-        nextUnavailable ? 'warning' : 'success',
-        nextUnavailable ? `${st.pcCode} disabled` : `${st.pcCode} restored`,
-        nextUnavailable
-          ? `${st.pcCode} marked UNAVAILABLE and locked from student check-ins.`
-          : `${st.pcCode} is now available for scheduled student check-ins.`
-      );
+      await setWorkstationStatusOverride(st.pcCode, statusOverride);
+      if (statusOverride === 'out_of_order') {
+        toast(
+          'danger',
+          `${st.pcCode} marked Out of Order`,
+          `${st.pcCode} is flagged OUT OF ORDER and locked from student check-ins.`
+        );
+      } else if (statusOverride === 'unavailable') {
+        toast(
+          'warning',
+          `${st.pcCode} disabled`,
+          `${st.pcCode} marked UNAVAILABLE and locked from student check-ins.`
+        );
+      } else {
+        toast(
+          'success',
+          `${st.pcCode} restored`,
+          `${st.pcCode} manual overrides cleared and returned to normal availability.`
+        );
+      }
     } catch (err) {
-      toast('danger', 'Cannot toggle workstation', err.message);
+      toast('danger', 'Cannot update workstation', err.message);
     }
   };
 
@@ -346,20 +357,50 @@ export default function AdminSettingsPage() {
                     {statusDisplayLabel(st.derivedStatus)}
                   </span>
 
-                  <button
-                    type="button"
-                    disabled={Boolean(st.session)}
-                    onClick={() => handleToggleStation(st)}
-                    className={`btn btn-sm w-full justify-center mt-1 ${
-                      st.manualUnavailable ? 'btn-primary' : 'btn-outline'
-                    }`}
-                  >
-                    {st.session
-                      ? 'Occupied (In Use)'
-                      : st.manualUnavailable
-                      ? 'Enable (Mark Available)'
-                      : 'Disable (Unavailable)'}
-                  </button>
+                  <div className="flex flex-col gap-1.5 mt-1">
+                    {st.session ? (
+                      <button type="button" disabled className="btn btn-sm btn-outline w-full justify-center">
+                        Occupied (In Use)
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={!st.manualUnavailable && !st.manualOutOfOrder}
+                          onClick={() => handleStationOverride(st, 'available')}
+                          className={`btn btn-sm w-full justify-center ${
+                            !st.manualUnavailable && !st.manualOutOfOrder
+                              ? 'btn-primary'
+                              : 'btn-outline'
+                          }`}
+                        >
+                          Available
+                        </button>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={st.manualOutOfOrder}
+                            onClick={() => handleStationOverride(st, 'out_of_order')}
+                            className={`btn btn-sm flex-1 justify-center ${
+                              st.manualOutOfOrder ? 'btn-danger' : 'btn-outline'
+                            }`}
+                          >
+                            Out of Order
+                          </button>
+                          <button
+                            type="button"
+                            disabled={st.manualUnavailable}
+                            onClick={() => handleStationOverride(st, 'unavailable')}
+                            className={`btn btn-sm flex-1 justify-center ${
+                              st.manualUnavailable ? 'btn-primary' : 'btn-outline'
+                            }`}
+                          >
+                            Unavailable
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

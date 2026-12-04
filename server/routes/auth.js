@@ -23,13 +23,10 @@ export function setGoogleTokenVerifierForTests(fn) {
 }
 
 export function isDemoModeEnabled() {
-  if (
-    process.env.ENABLE_DEMO_LOGIN === 'false' ||
-    process.env.VITE_ENABLE_DEMO_LOGIN === 'false'
-  ) {
-    return false;
-  }
-  return true;
+  return (
+    process.env.ENABLE_DEMO_LOGIN === 'true' ||
+    process.env.VITE_ENABLE_DEMO_LOGIN === 'true'
+  );
 }
 
 async function verifyGoogleCredential(idToken) {
@@ -103,7 +100,7 @@ router.get('/me', async (req, res) => {
   try {
     const payload = jwt.verify(token, getJwtSecret());
     if (!isAllowedCspcEmail(payload.email)) {
-      clearSessionCookie(res, req);
+      clearSessionCookie(res);
       return res.json({ user: null });
     }
     const { rows } = await query(
@@ -113,12 +110,12 @@ router.get('/me', async (req, res) => {
       [payload.sub]
     );
     if (!rows[0] || !isAllowedCspcEmail(rows[0].email)) {
-      clearSessionCookie(res, req);
+      clearSessionCookie(res);
       return res.json({ user: null });
     }
     return res.json({ user: serializeUser(rows[0]) });
   } catch {
-    clearSessionCookie(res, req);
+    clearSessionCookie(res);
     return res.json({ user: null });
   }
 });
@@ -165,7 +162,7 @@ router.post('/google', async (req, res) => {
     userRow = inserted.rows[0];
   }
 
-  signSessionCookie(res, userRow, req);
+  signSessionCookie(res, userRow);
   return res.json({ user: serializeUser(userRow) });
 });
 
@@ -204,12 +201,12 @@ router.post('/demo', async (req, res) => {
     );
   }
 
-  signSessionCookie(res, userRow, req);
+  signSessionCookie(res, userRow);
   return res.json({ user: serializeUser(userRow) });
 });
 
-router.post('/logout', (req, res) => {
-  clearSessionCookie(res, req);
+router.post('/logout', (_req, res) => {
+  clearSessionCookie(res);
   res.json({ ok: true });
 });
 

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import pg from 'pg';
+import { ApiError } from './middleware/errorHandler.js';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -37,50 +38,30 @@ function createPgPool() {
   return pool;
 }
 
-async function readDatabaseSql(filename) {
-  const primary = path.join(ROOT_DIR, 'database', filename);
-  try {
-    return await fs.readFile(primary, 'utf8');
-  } catch {
-    const fallback = path.join(process.cwd(), 'database', filename);
-    return fs.readFile(fallback, 'utf8');
-  }
-}
-
 async function getPglite() {
   if (pgliteInstance) return pgliteInstance;
   if (pgliteInitPromise) return pgliteInitPromise;
 
   pgliteInitPromise = (async () => {
     const { PGlite } = await import('@electric-sql/pglite');
-
-    // Use in-memory PostgreSQL on Vercel serverless / test / production (read-only fs safe),
-    // and optionally persist locally in `.pglite-dev-db` during local dev unless disabled.
-    const useInMemory =
-      process.env.NODE_ENV === 'test' ||
-      process.env.NODE_ENV === 'production' ||
-      Boolean(process.env.VERCEL) ||
-      process.env.PGLITE_IN_MEMORY === 'true';
-
-    const dataDir = useInMemory ? undefined : path.join(ROOT_DIR, '.pglite-dev-db');
+    const dataDir =
+      process.env.NODE_ENV === 'test'
+        ? undefined
+        : path.join(ROOT_DIR, '.pglite-dev-db');
 
     const db = new PGlite(dataDir);
-    const [schemaSql, seedSql] = await Promise.all([
-      readDatabaseSql('schema.sql'),
-      readDatabaseSql('seed.sql'),
-    ]);
+    const schemaSql = await fs.readFile(path.join(ROOT_DIR, 'database', 'schema.sql'), 'utf8');
+    const seedSql = await fs.readFile(path.join(ROOT_DIR, 'database', 'seed.sql'), 'utf8');
 
     await db.exec(schemaSql);
     const existingUsers = await db.query('SELECT COUNT(*)::int AS cnt FROM users');
-    if ((existingUsers.rows?.[0]?.cnt || 0) === 0 || useInMemory) {
+    if ((existingUsers.rows?.[0]?.cnt || 0) === 0 || process.env.NODE_ENV === 'test') {
       await db.exec(seedSql);
     }
 
     if (process.env.NODE_ENV !== 'test') {
       console.log(
-        `[CSPC A.C.C.E.S.S.] DATABASE_URL not set — running ${
-          useInMemory ? 'in-memory (non-persisting)' : 'local embedded'
-        } PostgreSQL (PGlite) with schema.sql + seed.sql.`
+        '[CSPC A.C.C.E.S.S.] DATABASE_URL not set — running local embedded PostgreSQL (PGlite) with schema.sql + seed.sql.'
       );
     }
 
@@ -95,6 +76,13 @@ export async function query(text, params = []) {
   if (process.env.DATABASE_URL) {
     if (!pgPool) pgPool = createPgPool();
     return pgPool.query(text, params);
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new ApiError(
+      500,
+      'Server database is not configured. Set the DATABASE_URL environment variable.'
+    );
   }
 
   const db = await getPglite();
@@ -116,6 +104,13 @@ export async function withTransaction(workFn) {
     } finally {
       client.release();
     }
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new ApiError(
+      500,
+      'Server database is not configured. Set the DATABASE_URL environment variable.'
+    );
   }
 
   const db = await getPglite();
@@ -145,7 +140,12 @@ export async function recomputeWorkstationStatus(clientOrDb, workstationId) {
     `
     UPDATE workstations w
     SET derived_status = CASE
+      WHEN w.manual_out_of_order THEN 'out_of_order'
       WHEN w.manual_unavailable THEN 'unavailable'
+      WHEN EXISTS (
+        SELECT 1 FROM incident_tickets it
+        WHERE it.workstation_id = w.id AND it.status = 'OUT_OF_ORDER'
+      ) THEN 'out_of_order'
       WHEN EXISTS (
         SELECT 1 FROM incident_tickets it
         WHERE it.workstation_id = w.id AND it.status = 'UNDER_MAINTENANCE'
@@ -162,7 +162,7 @@ export async function recomputeWorkstationStatus(clientOrDb, workstationId) {
     END,
     updated_at = NOW()
     WHERE w.id = $1
-    RETURNING id, pc_code, room_id, cpu, ram, os, manual_unavailable, derived_status, updated_at
+    RETURNING id, pc_code, room_id, cpu, ram, os, manual_unavailable, manual_out_of_order, derived_status, updated_at
     `,
     [workstationId]
   );

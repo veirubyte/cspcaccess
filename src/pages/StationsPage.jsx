@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLabData } from '../context/LabDataContext.jsx';
 import { IconAlert, IconCheck, IconClose, IconInfo } from '../lib/icons.jsx';
@@ -16,6 +16,7 @@ export default function StationsPage() {
     setStationDetailTarget,
     setReportTarget,
   } = useLabData();
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const isStudent = user?.role === 'student';
   const activeSchedule = studentContext?.activeSchedule || null;
@@ -119,8 +120,12 @@ export default function StationsPage() {
               <span className="name">Pending / Reported</span>
             </div>
             <div className="legend-row">
-              <span className="legend-dot" style={{ background: 'var(--danger)' }} />
+              <span className="legend-dot" style={{ background: 'var(--orange)' }} />
               <span className="name">Under Maintenance</span>
+            </div>
+            <div className="legend-row">
+              <span className="legend-dot" style={{ background: 'var(--danger)' }} />
+              <span className="name">Out of Order</span>
             </div>
             <div className="legend-row">
               <span className="legend-dot" style={{ background: 'var(--neutral)' }} />
@@ -156,6 +161,10 @@ export default function StationsPage() {
                   <div className="text-[10px] font-semibold text-[var(--warning)] leading-tight">
                     Already reported — pending IT review ({st.activeTicketId})
                   </div>
+                ) : st.derivedStatus === 'out_of_order' ? (
+                  <div className="text-[10px] font-semibold text-[var(--danger)] leading-tight">
+                    Out of Order — awaiting hardware repair
+                  </div>
                 ) : null}
 
                 <button
@@ -168,10 +177,12 @@ export default function StationsPage() {
                     ? 'Checked In'
                     : canUse
                     ? 'Use this PC'
+                    : st.derivedStatus === 'out_of_order'
+                    ? 'Out of Order'
                     : 'Not available'}
                 </button>
 
-                {!st.activeTicketId ? (
+                {!st.activeTicketId && !st.manualOutOfOrder ? (
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm w-full justify-center text-[11px]"
@@ -191,10 +202,11 @@ export default function StationsPage() {
   }
 
   // ==================== ADMIN / TEACHER / PROGRAM HEAD 9-LAB FLOOR PLAN ====================
-  const visibleStations =
-    selectedRoom === 'all'
-      ? workstations
-      : workstations.filter((w) => w.roomId === selectedRoom);
+  const visibleStations = workstations.filter((w) => {
+    const matchesRoom = selectedRoom === 'all' || w.roomId === selectedRoom;
+    const matchesStatus = statusFilter === 'all' || w.derivedStatus === statusFilter;
+    return matchesRoom && matchesStatus;
+  });
 
   return (
     <div className="view-enter">
@@ -255,8 +267,12 @@ export default function StationsPage() {
             <span className="name">Pending / Reported</span>
           </div>
           <div className="legend-row">
-            <span className="legend-dot" style={{ background: 'var(--danger)' }} />
+            <span className="legend-dot" style={{ background: 'var(--orange)' }} />
             <span className="name">Under Maintenance</span>
+          </div>
+          <div className="legend-row">
+            <span className="legend-dot" style={{ background: 'var(--danger)' }} />
+            <span className="name">Out of Order</span>
           </div>
           <div className="legend-row">
             <span className="legend-dot" style={{ background: 'var(--neutral)' }} />
@@ -264,19 +280,36 @@ export default function StationsPage() {
           </div>
         </div>
 
-        <select
-          className="filter-select"
-          value={selectedRoom}
-          onChange={(e) => setSelectedRoom(e.target.value)}
-          aria-label="Filter workstations by laboratory room"
-        >
-          <option value="all">All 9 CCS Laboratories (72 PCs)</option>
-          {rooms.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex gap-2 flex-wrap">
+          <select
+            className="filter-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter workstations by status"
+          >
+            <option value="all">All statuses</option>
+            <option value="available">Available</option>
+            <option value="occupied">Occupied</option>
+            <option value="pending">Pending / Reported</option>
+            <option value="maintenance">Under Maintenance</option>
+            <option value="out_of_order">Out of Order</option>
+            <option value="unavailable">Unavailable</option>
+          </select>
+
+          <select
+            className="filter-select"
+            value={selectedRoom}
+            onChange={(e) => setSelectedRoom(e.target.value)}
+            aria-label="Filter workstations by laboratory room"
+          >
+            <option value="all">All 9 CCS Laboratories (72 PCs)</option>
+            {rooms.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <div className="stations-grid">

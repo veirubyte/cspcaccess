@@ -205,11 +205,13 @@ router.post('/sessions/checkin', requireAuth, requireRoles('student'), async (re
     }
 
     const freshWs = await recomputeWorkstationStatus(client, ws.id);
-    // TC-12: Prevent checking into occupied, pending, maintenance, or unavailable PCs
+    // TC-12: Prevent checking into occupied, pending, maintenance, out_of_order, or unavailable PCs
     if (freshWs.derived_status !== 'available') {
       throw new ApiError(
         409,
-        `Workstation ${ws.pc_code} is currently ${freshWs.derived_status.toUpperCase()} and cannot be selected.`,
+        `Workstation ${ws.pc_code} is currently ${freshWs.derived_status
+          .replace(/_/g, ' ')
+          .toUpperCase()} and cannot be selected.`,
         { code: 'WORKSTATION_UNAVAILABLE', derivedStatus: freshWs.derived_status }
       );
     }

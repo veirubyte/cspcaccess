@@ -56,8 +56,10 @@ export default function ReportIncidentModal() {
 
   if (!reportTarget) return null;
 
-  // TC-18: Check if selected PC already has an open incident ticket
+  // TC-18: Check if selected PC already has an open incident ticket or is manually marked Out of Order
   const duplicateTicketId = selectedWorkstation?.activeTicketId || null;
+  const isManualOutOfOrder = Boolean(selectedWorkstation?.manualOutOfOrder);
+  const isReportBlocked = Boolean(duplicateTicketId || isManualOutOfOrder);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -69,6 +71,10 @@ export default function ReportIncidentModal() {
     }
     if (duplicateTicketId) {
       setErrorMsg(`Already reported — pending IT review (Ticket ${duplicateTicketId}).`);
+      return;
+    }
+    if (isManualOutOfOrder) {
+      setErrorMsg(`${chosenPcCode} is already marked Out of Order by IT Administration.`);
       return;
     }
     if (remark.trim().length < 4) {
@@ -135,7 +141,7 @@ export default function ReportIncidentModal() {
             {user?.section ? ` • ${user.section}` : ''}
           </div>
 
-          {/* TC-18 Duplicate Ticket Banner */}
+          {/* TC-18 Duplicate Ticket / Out of Order Banner */}
           {duplicateTicketId ? (
             <div className="conflict-alert" role="alert">
               <IconAlert />
@@ -146,6 +152,17 @@ export default function ReportIncidentModal() {
                   <span className="font-mono font-bold">{duplicateTicketId}</span> (
                   {selectedWorkstation?.activeTicketStatus}). Duplicate open tickets on the
                   same PC are prevented.
+                </div>
+              </div>
+            </div>
+          ) : isManualOutOfOrder ? (
+            <div className="conflict-alert" role="alert">
+              <IconAlert />
+              <div>
+                <strong>Workstation is already Out of Order</strong>
+                <div className="font-normal mt-0.5">
+                  {chosenPcCode} has been flagged Out of Order by IT Administration pending
+                  hardware repair.
                 </div>
               </div>
             </div>
@@ -187,7 +204,7 @@ export default function ReportIncidentModal() {
                 <option value="">Select workstation</option>
                 {availablePcsInRoom.map((w) => (
                   <option key={w.pcCode} value={w.pcCode}>
-                    {w.pcCode} ({w.derivedStatus.toUpperCase()}
+                    {w.pcCode} ({w.derivedStatus.replace(/_/g, ' ').toUpperCase()}
                     {w.activeTicketId ? ` • ${w.activeTicketId}` : ''})
                   </option>
                 ))}
@@ -195,7 +212,7 @@ export default function ReportIncidentModal() {
             </div>
           </div>
 
-          <div className={`field ${errorMsg && !duplicateTicketId ? 'has-error' : ''}`}>
+          <div className={`field ${errorMsg && !isReportBlocked ? 'has-error' : ''}`}>
             <label>
               Problem Description <span className="req">*</span>
             </label>
@@ -205,7 +222,7 @@ export default function ReportIncidentModal() {
               onChange={(e) => setRemark(e.target.value)}
               placeholder="e.g., Mouse is missing, keyboard spacebar stuck, no display signal, network cable loose…"
             />
-            {errorMsg && !duplicateTicketId ? (
+            {errorMsg && !isReportBlocked ? (
               <span className="field-error">{errorMsg}</span>
             ) : null}
           </div>
@@ -222,12 +239,14 @@ export default function ReportIncidentModal() {
             <button
               type="submit"
               className="btn btn-danger"
-              disabled={submitting || Boolean(duplicateTicketId)}
+              disabled={submitting || isReportBlocked}
             >
               <IconAlert />
               <span>
                 {duplicateTicketId
                   ? `Already Reported (${duplicateTicketId})`
+                  : isManualOutOfOrder
+                  ? 'Already Out of Order'
                   : submitting
                   ? 'Submitting…'
                   : 'Submit Incident Ticket'}

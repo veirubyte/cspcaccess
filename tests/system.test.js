@@ -252,11 +252,36 @@ test('TC-09 to TC-13: Schedule-gated PC check-in, off-hours lock, wrong-room loc
   assert.equal(forceRes.body.workstation.derived_status, 'available');
 });
 
-test('TC-14, TC-15, TC-16: 9 CCS Labs (72 PCs) live state snapshot & Admin disable/enable workstation', async () => {
+test('TC-14, TC-15, TC-16 (Row 3.6): 9 CCS Labs (72 PCs) live state snapshot including Out of Order & Admin override controls', async () => {
   const stateRes = await adminAgent.get('/api/state');
   assert.equal(stateRes.status, 200);
   assert.equal(stateRes.body.rooms.length, 9);
   assert.equal(stateRes.body.workstations.length, 72);
+  assert.ok(stateRes.body.summary.out_of_order >= 1);
+
+  const pc08 = stateRes.body.workstations.find((w) => w.pcCode === 'PC-08');
+  assert.equal(pc08?.derivedStatus, 'out_of_order');
+  assert.equal(pc08?.activeTicketId, 'INC-12');
+
+  // Row 3.6: Admin marks unoccupied PC-20 Out of Order -> blocks student check-in & redundant tickets
+  const outOfOrderRes = await adminAgent
+    .patch('/api/admin/workstations/PC-20/availability')
+    .send({ statusOverride: 'out_of_order' });
+  assert.equal(outOfOrderRes.status, 200);
+  assert.equal(outOfOrderRes.body.workstation.derived_status, 'out_of_order');
+
+  setMockNowForTests('2026-10-11T09:45:00+08:00');
+  const blockedOutCheckin = await studentAgent
+    .post('/api/sessions/checkin')
+    .send({ workstationId: 'PC-20' });
+  assert.equal(blockedOutCheckin.status, 409);
+  assert.match(blockedOutCheckin.body.error, /OUT OF ORDER/);
+
+  const blockedReport = await studentAgent.post('/api/incidents').send({
+    workstationId: 'PC-20',
+    remark: 'PC already flagged out of order.',
+  });
+  assert.equal(blockedReport.status, 409);
 
   // TC-16: Admin disables unoccupied PC-20 -> becomes unavailable & blocks student check-in
   const disableRes = await adminAgent
@@ -265,7 +290,6 @@ test('TC-14, TC-15, TC-16: 9 CCS Labs (72 PCs) live state snapshot & Admin disab
   assert.equal(disableRes.status, 200);
   assert.equal(disableRes.body.workstation.derived_status, 'unavailable');
 
-  setMockNowForTests('2026-10-11T09:45:00+08:00');
   const blockedCheckin = await studentAgent
     .post('/api/sessions/checkin')
     .send({ workstationId: 'PC-20' });
@@ -274,7 +298,7 @@ test('TC-14, TC-15, TC-16: 9 CCS Labs (72 PCs) live state snapshot & Admin disab
   // Restore PC-20 back to available
   const enableRes = await adminAgent
     .patch('/api/admin/workstations/PC-20/availability')
-    .send({ manualUnavailable: false });
+    .send({ statusOverride: 'available' });
   assert.equal(enableRes.status, 200);
   assert.equal(enableRes.body.workstation.derived_status, 'available');
 });
@@ -300,7 +324,7 @@ test('TC-17, TC-18, TC-19, TC-20: Student & Teacher incident reporting, duplicat
   assert.match(dupRes.body.error, /Already reported — pending IT review/);
   assert.equal(dupRes.body.activeTicketId, newTicketId);
 
-  // TC-19: IT Admin moves ticket through VERIFIED -> UNDER_MAINTENANCE -> RESOLVED
+  // TC-19: IT Admin moves ticket through VERIFIED -> UNDER_MAINTENANCE -> OUT_OF_ORDER -> RESOLVED
   const verifyRes = await adminAgent
     .patch(`/api/admin/incidents/${newTicketId}`)
     .send({ status: 'VERIFIED', adminNote: 'Confirmed broken RJ45 latch.' });
@@ -316,12 +340,28 @@ test('TC-17, TC-18, TC-19, TC-20: Student & Teacher incident reporting, duplicat
   assert.equal(maintRes.status, 200);
   assert.equal(maintRes.body.workstation.derived_status, 'maintenance');
 
+  const outRes = await adminAgent
+    .patch(`/api/admin/incidents/${newTicketId}`)
+    .send({
+      status: 'OUT_OF_ORDER',
+      adminNote: 'Onboard NIC failed; marked Out of Order awaiting PCIe NIC.',
+    });
+  assert.equal(outRes.status, 200);
+  assert.equal(outRes.body.workstation.derived_status, 'out_of_order');
+
+  // Duplicate ticket still blocked while OUT_OF_ORDER
+  const dupOutRes = await studentAgent.post('/api/incidents').send({
+    workstationId: 'PC-21',
+    remark: 'Still not working.',
+  });
+  assert.equal(dupOutRes.status, 409);
+
   // TC-20: Teacher queue shows the ticket and technician repair note
   const teacherQueue = await teacherAgent.get('/api/incidents');
   assert.equal(teacherQueue.status, 200);
   const foundInQueue = teacherQueue.body.incidents.find((i) => i.id === newTicketId);
   assert.ok(foundInQueue);
-  assert.equal(foundInQueue.adminNote, 'Technician crimping new Cat6 patch cord.');
+  assert.equal(foundInQueue.adminNote, 'Onboard NIC failed; marked Out of Order awaiting PCIe NIC.');
 
   // Resolve -> unlocks PC-21 back to available
   const resolveRes = await adminAgent
